@@ -1,0 +1,501 @@
+---
+metadata:
+  title: Florida Access to Premises Designation
+  short title: Access to Premises
+  comment: This tool helps you make a legal document that names who is allowed to enter your Florida home, apartment, or other place you live if you become too sick to make decisions or if you pass away.
+---
+modules:
+  - docassemble.base.util
+---
+features:
+  navigation: True
+  progress bar: True
+  question back button: True
+  allow login: True
+---
+sections:
+  - welcome: Welcome
+  - introduction: Your Information
+  - authorized_persons_section: People You Allow In
+  - exclusions_section: People You Keep Out
+  - review: Review
+  - understanding: Understanding
+  - final: Final Document
+---
+objects:
+  - user: Individual
+  - authorized_persons: DAList.using(object_type=Individual, minimum_number=1)
+  - excluded_persons: DAList.using(object_type=Individual, minimum_number=1)
+---
+code: |
+  def phone_number_is_valid(phone):
+    import re
+    digits = re.sub(r'\D', '', phone)
+    if len(digits) == 10:
+      return True
+    elif len(digits) == 11 and digits[0] == '1':
+      return True
+    else:
+      validation_error("Please enter a valid 10-digit phone number (e.g., 305-555-1234)")
+---
+code: |
+  def zipcode_is_valid(zipcode):
+    import re
+    if re.match(r'^\d{5}(-\d{4})?$', str(zipcode)):
+      return True
+    else:
+      validation_error("Please enter a valid 5-digit ZIP code (e.g., 33101)")
+---
+# initial: True ensures this helper function is always defined on every
+# screen load. Review-screen notes do not "seek" definitions, so without
+# this the People You Allow In note would be silently omitted because
+# get_permission_labels() would appear undefined when the note renders.
+initial: True
+code: |
+  def get_permission_labels(permissions):
+    labels = []
+    if permissions.get('access_premises', False):
+      labels.append("Go into your home, apartment, hospital room, or other property")
+    if permissions.get('remove_property', False):
+      labels.append("Remove your personal items (like clothes, furniture, or electronics)")
+    if permissions.get('dispose_property', False):
+      labels.append("Dispose of or store your personal belongings based on your Will or written instructions")
+    return labels
+---
+code: |
+  org_exit_urls = {
+    'CLS': {
+      'intake': 'https://www.legalaccessforall.org/gethelp/',
+      'home': 'https://www.legalaccessforall.org/',
+    },
+    'LASOCBA': {
+      'intake': 'https://www.legalaidocba.org/apply-for-legal-assistance/',
+      'home': 'https://www.legalaidocba.org',
+    },
+  }
+  default_exit_url = 'https://floridajustice4alltoolkit.com/'
+
+  referring_org = str(url_args.get('referringOrg', '')).strip().upper()
+  benefits_list = [b for b in str(url_args.get('benefitsReceived', '')).split(',') if b.strip()]
+  has_benefits = len(benefits_list) > 0
+
+  if referring_org in org_exit_urls:
+    completion_exit_url = org_exit_urls[referring_org]['intake'] if has_benefits else org_exit_urls[referring_org]['home']
+  else:
+    completion_exit_url = default_exit_url
+
+  if referring_org in org_exit_urls and has_benefits:
+    completion_exit_message = "When you're ready, select **Exit** below to apply for free legal help."
+  else:
+    completion_exit_message = "When you're ready, select **Exit** below to find more free legal resources."
+---
+mandatory: True
+code: |
+  welcome_done
+  if not user_logged_in():
+    welcome_reminder
+
+  florida_resident
+  if not florida_resident:
+    not_florida_resident_screen
+
+  user.name.first
+  user.address.county
+
+  # At least one person is always required, so there_are_any is True up front.
+  # DAList.gather() seeks .there_are_any first; it must be set or gather() errors.
+  authorized_persons.there_are_any = True
+  authorized_persons.gather()
+  # The docx template (DESIGNATION__ACCESS_TO_PREMISES_final.docx) still loops
+  # with range(num_authorized)/range(num_excluded) from the old count-up-front
+  # version. After moving to "list collect", those counts are no longer asked,
+  # so re-derive them from the gathered list lengths or the template renders
+  # range(DAStrictUndefined) and raises a TypeError on the final screen.
+  num_authorized = len(authorized_persons)
+
+  has_exclusions
+  if has_exclusions:
+    excluded_persons.there_are_any = True
+    excluded_persons.gather()
+  num_excluded = len(excluded_persons)
+
+  review_screen_done
+
+  understands_revocation
+  if not in_the_right_mind_set:
+    not_ready_exit_screen
+
+  completion_exit_url
+  final_screen
+---
+id: florida_resident
+question: |
+  Do you currently live in Florida?
+subquestion: |
+  This form is for Florida residents. Use it if Florida is your main home and you have a Florida ID or driver's license.
+field: florida_resident
+buttons:
+  - No: False
+  - Yes: True
+---
+event: not_florida_resident_screen
+prevent going back: True
+question: |
+  We're sorry, this tool is only for Florida residents.
+subquestion: |
+  This tool creates a legal document specific to the state of Florida. If you do not live in Florida, this form may not be valid for your situation.
+
+  When you click "Exit" below, we'll direct you to a website where you can find legal services organizations where you live.
+buttons:
+  - Exit: exit
+    url: https://www.lsc.gov/grants/our-grantees
+  - Start over: restart
+---
+id: welcome
+section: welcome
+question: |
+  Florida Access to Premises Designation
+subquestion: |
+  This tool helps you make a legal document that names who is allowed to enter your Florida home, apartment, or other place you live if you become too sick to make decisions or if you pass away.
+
+  **It takes about 10-15 minutes to complete.**
+
+  % if user_logged_in():
+  You are signed in. Your answers will be **saved automatically** and you can return to finish at any time.
+  % else:
+  <div class="alert alert-info" role="alert">
+  <strong>Want to save your progress?</strong> <a href="${ url_of('register') }">Create a free account</a> or <a href="${ url_of('login') }">sign in</a> so you can come back and finish later.
+  </div>
+  % endif
+field: welcome_done
+buttons:
+  - "Get started": True
+---
+section: welcome
+question: |
+  Are you sure you don't want to create an account?
+subquestion: |
+  Are you sure you don't want to create a free account? An account will automatically save your progress so you can come back to this tool at any time.
+field: welcome_reminder
+buttons:
+  - "Continue without an account": True
+under: |
+  <a href="${ url_of('register') }">Create a free account</a> | <a href="${ url_of('login') }">Sign in to an existing account</a>
+---
+question: |
+  What is your full legal name?
+section: introduction
+fields:
+  - First Name: user.name.first
+  - Middle Name: user.name.middle
+    required: False
+  - Last Name: user.name.last
+---
+id: user_county
+question: |
+  What county in Florida do you live in?
+section: introduction
+fields:
+  - County: user.address.county
+    datatype: dropdown
+    choices:
+      - Alachua
+      - Baker
+      - Bay
+      - Bradford
+      - Brevard
+      - Broward
+      - Calhoun
+      - Charlotte
+      - Citrus
+      - Clay
+      - Collier
+      - Columbia
+      - DeSoto
+      - Dixie
+      - Duval
+      - Escambia
+      - Flagler
+      - Franklin
+      - Gadsden
+      - Gilchrist
+      - Glades
+      - Gulf
+      - Hamilton
+      - Hardee
+      - Hendry
+      - Hernando
+      - Highlands
+      - Hillsborough
+      - Holmes
+      - Indian River
+      - Jackson
+      - Jefferson
+      - Lafayette
+      - Lake
+      - Lee
+      - Leon
+      - Levy
+      - Liberty
+      - Madison
+      - Manatee
+      - Marion
+      - Martin
+      - Miami-Dade
+      - Monroe
+      - Nassau
+      - Okaloosa
+      - Okeechobee
+      - Orange
+      - Osceola
+      - Palm Beach
+      - Pasco
+      - Pinellas
+      - Polk
+      - Putnam
+      - St. Johns
+      - St. Lucie
+      - Santa Rosa
+      - Sarasota
+      - Seminole
+      - Sumter
+      - Suwannee
+      - Taylor
+      - Union
+      - Volusia
+      - Wakulla
+      - Walton
+      - Washington
+---
+section: authorized_persons_section
+question: |
+  Who do you want to allow in?
+subquestion: |
+  Name the people you trust, like a family member, friend, or neighbor.
+  Add each person using the **"+ Add another"** button below.
+
+  If you become too sick to make decisions or pass away, these people can go into
+  your home or hospital room, get personal items (like clothes or electronics), or
+  handle your belongings based on your written instructions. For each person, check
+  what they are allowed to do.
+fields:
+  - First Name: authorized_persons[i].name.first
+  - Middle Name: authorized_persons[i].name.middle
+    required: False
+  - Last Name: authorized_persons[i].name.last
+  - Street Address: authorized_persons[i].address.address
+  - City: authorized_persons[i].address.city
+  - State: authorized_persons[i].address.state
+    default: Florida
+  - Zip Code: authorized_persons[i].address.zip
+    datatype: text
+    validate: |
+      lambda y: zipcode_is_valid(y)
+  - Phone Number: authorized_persons[i].phone_number
+    datatype: text
+    validate: |
+      lambda y: phone_number_is_valid(y)
+  - "What are they allowed to do? (check all that apply)": authorized_persons[i].permissions
+    datatype: checkboxes
+    choices:
+      - Go into your home, apartment, hospital room, or other property: access_premises
+      - Remove your personal items (like clothes, furniture, or electronics): remove_property
+      - Dispose of or store your personal belongings based on your Will or written instructions: dispose_property
+    minlength: 1
+    validation messages:
+      minlength: |
+        Please select at least one thing they are allowed to do.
+list collect: True
+---
+section: exclusions_section
+question: |
+  Is there anyone you want to keep out of your home or away from your things?
+subquestion: |
+  Sometimes relatives try to make decisions for you, even if they haven't been involved in your life. Listing names here tells the people you trust exactly who to keep out.
+field: has_exclusions
+buttons:
+  - No: False
+  - Yes: True
+---
+section: exclusions_section
+question: |
+  Who do you want to keep out?
+subquestion: |
+  Add each person using the **"+ Add another"** button below. Please share their
+  name and how they are related to you. Knowing the relationship makes it clear to
+  the people you trust exactly who to keep out.
+fields:
+  - First Name: excluded_persons[i].name.first
+  - Middle Name: excluded_persons[i].name.middle
+    required: False
+  - Last Name: excluded_persons[i].name.last
+  - Relationship to you: excluded_persons[i].relationship
+    hint: e.g., brother, sister, cousin, ex-spouse
+list collect: True
+---
+id: review_screen
+prevent going back: True
+section: review
+question: |
+  Please review your choices
+subquestion: |
+  Review your answers below. Use an **Edit** button to change anything,
+  or press **Continue** if everything looks correct.
+review:
+  - note: |
+      ## People you allow in
+
+      % for person in authorized_persons:
+      ### ${ person.name.full() }
+
+      You are agreeing that **${ person.name.full() }** is allowed to:
+
+      % for item in get_permission_labels(person.permissions):
+      - ${ item }
+      % endfor
+
+      % endfor
+  - note: |
+      ${ action_button_html(url_action('edit_authorized'), label='Edit people you allow in', color='secondary', size='sm') }
+  - note: |
+      ## People you keep out
+
+      % if has_exclusions:
+      % for person in excluded_persons:
+      - **${ person.name.full() }** (${ person.relationship })
+      % endfor
+      % else:
+      You chose not to list anyone to keep out.
+      % endif
+  - note: |
+      ${ action_button_html(url_action('edit_exclusions'), label='Edit people you keep out', color='secondary', size='sm') }
+continue button field: review_screen_done
+continue button label: "Yes, continue"
+---
+event: edit_authorized
+code: |
+  # Re-open the "People You Allow In" list collect screen for editing.
+  # Undefining .gathered alone is a silent no-op for an already-gathered,
+  # non-empty list: DAList.gather() only re-seeks elements when minimum != 0
+  # (hence minimum_number=1 on the object) AND there_is_another is truthy.
+  # Setting there_is_another=True makes gather() append a fresh row and seek it,
+  # which re-renders the list collect screen with the existing rows.
+  # Do NOT undefine('authorized_persons.there_is_another') — no question defines
+  # it for a list collect list, so seeking it would error.
+  undefine('authorized_persons.gathered')
+  authorized_persons.there_is_another = True
+---
+event: edit_exclusions
+code: |
+  # Re-ask the "People You Keep Out" section. As with edit_authorized, undefining
+  # .gathered is not enough; set there_is_another=True so the list collect screen
+  # re-renders with existing rows. Then re-ask the has_exclusions gate.
+  if has_exclusions:
+    undefine('excluded_persons.gathered')
+    excluded_persons.there_is_another = True
+  invalidate('has_exclusions')
+---
+section: understanding
+question: |
+  Do you understand that these rules stay in place until you cancel them in writing or make new ones?
+subquestion: |
+  You have decided to allow these people in:
+
+  % for person in authorized_persons:
+  - **${ person.name.full() }**
+  % endfor
+
+  If you are unsure, talk to a lawyer before you sign.
+field: understands_revocation
+buttons:
+  - "Yes, I understand": True
+---
+id: not_ready_exit
+section: understanding
+event: not_ready_exit_screen
+question: |
+  No problem — take all the time you need.
+subquestion: |
+  We understand this is an important decision and you may not be ready right now.
+
+  % if user_logged_in():
+  Your answers have been **saved**. You can come back and complete this tool whenever you are ready.
+  % else:
+  **Want to save your answers?** Create a free account before leaving so you can pick up where you left off.
+  % endif
+under: |
+  % if not user_logged_in():
+  <a href="${ url_of('register') }">Create a free account to save your progress</a>
+  % endif
+buttons:
+  - "Exit for now": exit
+    url: https://www.lsc.gov/grants/our-grantees
+  - "Start over": restart
+---
+id: in_the_right_mind_set
+section: understanding
+question: |
+  Signing this form is an important choice. Do you feel clear-headed and ready to make this decision today?
+subquestion: |
+  Before you sign, it's important that you feel ready. That means
+  understanding what this form does and feeling well enough today to
+  make this decision.
+  If you're feeling unsure, tired, or unwell, you don't have to
+  continue right now. You can take a break and come back when you're
+  ready.
+
+  - Choose **Yes** if you understand this form and feel ready to sign it today.
+  - Choose **No** if you'd like more time or aren't sure.
+field: in_the_right_mind_set
+buttons:
+  - No: False
+  - Yes: True
+---
+id: final_screen
+section: final
+progress: 100
+event: final_screen
+question: |
+  Here are your documents.
+subquestion: |
+  You're done! Download your documents below — your **Access to Premises
+  Designation**.
+
+  ## Important Next Steps:
+
+  1. **Review** the form carefully before you sign it. If you need to fix a
+     small detail (like the spelling of a name), put your initials next to the
+     change.
+  2. **Sign and date** the form in front of **two (2) witnesses**.
+  3. **Your witnesses:**
+     - The people you named to allow in **cannot** be your witnesses.
+     - One witness can be your spouse or a blood relative, but the other
+       witness **cannot** be related to you.
+     - We strongly recommend choosing witnesses who are **not** related to you
+       by blood or marriage.
+  4. **Optional:** You can have a Florida Notary notarize the form. This is
+     **not required**, but it can help if anyone ever questions whether you
+     were able to make this decision. The Notary **cannot** also be a witness.
+  5. **Make at least four (4) copies.**
+  6. **Give a copy** to each person you chose to allow in.
+  7. **Keep your original** somewhere safe with your other important papers
+     (like your birth certificate, life insurance policy, deed, or passport).
+
+  ${ completion_exit_message }
+attachments:
+  - name: Access to Premises Designation
+    filename: access_to_premises_${ user.name.last }
+    valid formats:
+      - pdf
+      - docx
+    docx template file: DESIGNATION__ACCESS_TO_PREMISES_final.docx
+#  - name: Important Instructions
+#    filename: ACCESS TO PREMISES INSTRUCTIONS_${ user.name.last }
+#    valid formats:
+#      - pdf
+#      - docx
+#    docx template file: ACCESS_TO_PREMISES_INSTRUCTIONS.docx
+buttons:
+  - Exit: exit
+    url: ${ completion_exit_url }
+  - Restart: restart
