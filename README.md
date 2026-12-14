@@ -4,5 +4,4 @@ This tool helps users name who may enter their Florida home and handle their bel
 
 ## Author
 
-Natalie Vittini, natalie.vittini@truesavvy.io
-
+Jenny Haggard, jenny.haggard@truesavvy.io

@@ -43,10 +43,10 @@ def find_package_data(where='.', package='', exclude=standard_exclude, exclude_d
                 out.setdefault(package, []).append(prefix+name)
     return out
 
-setup(name='docassemble.AccessToPremises',
+setup(name='docassemble.FloridaAccessToPremises',
       version='1.0',
       description=('This tool helps users name who may enter their Florida home and handle their belongings if they become incapacitated or die.'),
-      long_description='# docassemble.AccessToPremises\n\nThis tool helps users name who may enter their Florida home and handle their belongings if they become incapacitated or die.\n\n## Author\n\nNatalie Vittini, natalie.vittini@truesavvy.io\n\n',
+      long_description='# docassemble.FloridaAccessToPremises\n\nThis tool helps users name who may enter their Florida home and handle their belongings if they become incapacitated or die.\n\n## Author\n\nJenny Haggard, jenny.haggard@truesavvy.io\n\n',
       long_description_content_type='text/markdown',
       author='Jenny Haggard',
       author_email='sayhello@floridajustice4alltoolkit.com',
@@ -55,5 +55,5 @@ setup(name='docassemble.AccessToPremises',
       packages=find_namespace_packages(),
       install_requires=[],
       zip_safe=False,
-      package_data=find_package_data(where='docassemble/AccessToPremises/', package='docassemble.AccessToPremises'),
+      package_data=find_package_data(where='docassemble/FloridaAccessToPremises/', package='docassemble.FloridaAccessToPremises'),
      )

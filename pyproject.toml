@@ -5,7 +5,7 @@ requires = [
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "docassemble.AccessToPremises"
+name = "docassemble.FloridaAccessToPremises"
 version = "1.0.1"
 description = "This tool helps users name who may enter their Florida home and handle their belongings if they become incapacitated or die."
 readme = "README.md"
